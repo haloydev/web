@@ -7,7 +7,7 @@ description: 'Choose between rolling deployments for zero-downtime updates and r
 
 import Code from '@/components/code.astro';
 
-Haloy supports two deployment strategies: rolling deployment, the default for targets with domains, and replace deployment, the default for targets without domains.
+Haloy supports two deployment strategies: rolling deployment, the default for targets with domains (and no published `ports`), and replace deployment, the default for targets without domains or with published `ports`.
 
 ## Rolling Deployment (Default with domains)
 
@@ -79,7 +79,7 @@ Stops all old containers before starting new ones.
 
 This strategy is required when using `naming_strategy: "static"`, as it ensures the old container name is freed before the new one starts.
 
-It is also the default, and the only supported strategy, for targets without domains: databases, queues, workers and other internal services that are reached by other containers over the `haloy` network rather than through the proxy. Pair it with `naming_strategy: "static"` (or the `database` and `service` presets, which set both) so the service keeps a fixed container name that other apps can use as its hostname.
+It is also the default, and the only supported strategy, for targets without domains (databases, queues, workers and other internal services that are reached by other containers over the `haloy` network rather than through the proxy) and for targets that publish raw host `ports` (see [Published Ports](/docs/ports)), since two containers cannot bind the same host port at once. For internal services, pair it with `naming_strategy: "static"` (or the `database` and `service` presets, which set both) so the service keeps a fixed container name that other apps can use as its hostname.
 
 ### Configuration
 

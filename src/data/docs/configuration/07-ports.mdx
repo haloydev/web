@@ -1,0 +1,125 @@
+---
+title: 'Published Ports'
+slug: 'ports'
+section: configuration
+description: 'Publish raw TCP and UDP host ports directly from containers for traffic that bypasses haloy-proxy, such as game servers, relays, STUN/TURN, and MQTT.'
+---
+
+import Code from '@/components/code.astro';
+
+Use `ports` to publish raw TCP or UDP ports directly on the server host for traffic that does not go through `haloy-proxy`—such as game servers, relays, STUN/TURN servers, or MQTT brokers.
+
+Unlike `network: "host"`, a container with `ports` stays on the `haloy` Docker network. It can still reach other Haloy targets by name, and only exposes the specific ports you list.
+
+<Code code={`
+  name: "noray"
+  server: "haloy.yourserver.com"
+  image: "noray-go:latest"
+  ports:
+    - "8890:8890"
+    - "8809:8809/udp"
+    - "49152-49351:49152-49351/udp"
+    - "127.0.0.1:8891:8891"
+`} lang="yaml" />
+
+## Port Format
+
+Each entry uses Docker's `-p` syntax:
+
+<Code code="[host_ip:]host_port:container_port[/tcp|udp]" lang="text" />
+
+- **Protocol**: `tcp` (default when omitted) or `udp`.
+- **Explicit host port required**: Both host and container ports must be specified (`1`–`65535`). Container-only specs like `"8890"` and ephemeral ports like `"0:8890"` are rejected.
+- **Port ranges**: Both host and container sides can be ranges of equal length (for example, `"49152-49351:49152-49351/udp"` or shifted ranges like `"10000-10001:20000-20001"`).
+- **Host IP binding**: Omit to bind all interfaces, or prefix with an IPv4 or bracketed IPv6 address such as `127.0.0.1:8891:8891` or `[::1]:8891:8891/tcp`.
+
+## Combining with HTTP Domains
+
+A target can serve HTTP through `haloy-proxy` (`domains` and `port`) while also publishing raw TCP/UDP ports:
+
+<Code code={`
+  name: "game-server"
+  server: "haloy.yourserver.com"
+  image: "my-game:latest"
+  port: "3000"
+  domains:
+    - domain: "game.example.com"
+  ports:
+    - "27015:27015/udp"
+`} lang="yaml" />
+
+Because the target publishes a host port, it automatically uses `deployment_strategy: "replace"` even though `domains` are configured.
+
+## Constraints and Defaults
+
+A host port can only be bound by one container at a time, which imposes a few rules:
+
+- **Replace strategy required**: Targets with `ports` default to `deployment_strategy: "replace"`. Setting `deployment_strategy: "rolling"` (directly or inherited from root) fails validation. Each deploy stops the running container before starting the new one, so there is a brief gap rather than zero-downtime cutover.
+- **Single replica**: `replicas` cannot be greater than `1`.
+- **Bridge network required**: `ports` cannot be used with `network: "host"` or `network: "none"`.
+- **Reserved TCP host ports**: TCP host ports used by Haloy itself cannot be published:
+  - `80/tcp` — `haloy-proxy` (HTTP)
+  - `443/tcp` — `haloy-proxy` (HTTPS)
+  - `8080/tcp` — `haloyd` ACME challenge listener
+  - `9922/tcp` — `haloyd` API
+
+  UDP on those port numbers (for example, `"443:443/udp"`) and mapping a different host port to a reserved container port (for example, `"3000:8080"`) are allowed.
+
+## Conflict Detection
+
+Haloy checks for port conflicts at two stages:
+
+1. **Configuration validation**: Overlapping host ports within a target or across two targets deployed to the same `server` are rejected before deploying.
+2. **Pre-deploy check on the server**: Before a `replace` deploy stops the running container, `haloyd` checks other running Docker containers and (on Linux) `/proc/net` sockets—including listening sockets, bound UDP sockets, active connections, and `TIME_WAIT` connections. If another process or container holds a requested host port, the deploy fails early and leaves your current container running.
+
+## Firewall Behavior
+
+Docker writes its own firewall rules for published ports, which bypass `ufw` and `firewalld` on the server. Any port published without a host IP (or with `0.0.0.0` / `::`) is reachable from the internet unless a firewall outside the server (such as your cloud provider's firewall) blocks it.
+
+Both `haloy deploy` and `haloy validate-config` print a warning when a mapping binds all interfaces. To keep a port private to the server itself, bind it to loopback:
+
+<Code code={`
+  ports:
+    - "127.0.0.1:8891:8891"
+`} lang="yaml" />
+
+## Large Port Ranges
+
+Publishing hundreds of ports works out of the box, but Docker's default `userland-proxy` spawns a `docker-proxy` process for every published port. For large ranges (such as WebRTC or game relay media ports), disabling Docker's userland proxy in `/etc/docker/daemon.json` uses significantly less memory and starts containers faster:
+
+<Code code={`
+  {
+    "userland-proxy": false
+  }
+`} lang="json" />
+
+Restart the Docker daemon after changing `daemon.json`.
+
+## Multi-Target Inheritance
+
+Like `volumes`, `ports` defined at the root are inherited by targets, and setting `ports` on a target replaces the base list entirely (it is not merged):
+
+<Code code={`
+  image: "noray-go:latest"
+  ports:
+    - "8890:8890"
+    - "8809:8809/udp"
+  targets:
+    eu:
+      server: "eu.haloy.yourserver.com"
+      # Inherits root ports
+    us:
+      server: "us.haloy.yourserver.com"
+      ports:
+        - "9890:8890"
+        - "9809:8809/udp"
+`} lang="yaml" />
+
+Two targets on the same `server` cannot publish overlapping host ports, while targets on different servers can reuse the same host ports.
+
+## Next Steps
+
+- [Configuration Reference](/docs/configuration-reference)
+- [Deployment Strategies](/docs/deployment-strategies)
+- [Volume Configuration](/docs/volumes)
+- [Multi-Server Deployments](/docs/multi-server-deployments)

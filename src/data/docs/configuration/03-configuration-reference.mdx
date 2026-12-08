@@ -111,7 +111,7 @@ These options define a deployment unit.
 | `image_key`           | string         | No          | Reference a named image from the top-level `images` map. Cannot be used together with `image`.                                                                                                                |
 | `server`              | string         | No          | Haloy server API URL                                                                                                                                                                                          |
 | `api_token`           | value source   | No          | API token value source using `value`, `from.env`, or `from.secret` (see [Authentication](/docs/server-authentication))                                                                                        |
-| `deployment_strategy` | string         | No          | Deployment strategy: "rolling" or "replace". Defaults to "rolling" when domains are set and "replace" otherwise. "rolling" requires at least one domain (see [Deployment Strategies](/docs/deployment-strategies)) |
+| `deployment_strategy` | string         | No          | Deployment strategy: "rolling" or "replace". Defaults to "rolling" when domains are set (without `ports`) and "replace" otherwise. "rolling" requires at least one domain and cannot be used with `ports` (see [Deployment Strategies](/docs/deployment-strategies)) |
 | `domains`             | array          | No          | Domain routing configuration (see [Domain Configuration](/docs/domain-configuration))                                                                                                                         |
 | `replicas`            | integer        | No          | Number of container instances (default: 1)                                                                                                                                                                    |
 | `port`                | string/integer | No          | Container port to expose (default: "8080"). The port your application listens on inside the container.                                                                                                        |
@@ -119,6 +119,7 @@ These options define a deployment unit.
 | `min_ready_seconds`   | integer        | No          | Minimum stabilization time after a container becomes healthy before it is considered ready (default: 0)                                                                                                       |
 | `env`                 | array          | No          | Environment variables. Supports `${VAR_NAME}` interpolation in `value:` strings (see [Environment Variables](/docs/environment-variables))                                                                    |
 | `volumes`             | array          | No          | Volume mounts (see [Volumes](/docs/volumes))                                                                                                                                                                  |
+| `ports`               | array          | No          | Raw TCP/UDP host port mappings using Docker `-p` syntax (see [Published Ports](/docs/ports))                                                                                                                  |
 | `pre_deploy`          | array          | No          | Commands to run before deploy (per target)                                                                                                                                                                    |
 | `post_deploy`         | array          | No          | Commands to run after deploy (per target)                                                                                                                                                                     |
 | `network`             | string         | No          | Docker network for the container. (default: `haloy`)                                                                                                                                                          |
@@ -364,6 +365,7 @@ When using multi-target deployments, each target can override base configuration
 | `health_check_path`   | string        | Override health check path                           |
 | `min_ready_seconds`   | integer       | Override readiness stabilization time                |
 | `volumes`             | array         | Override volume mounts                               |
+| `ports`               | array         | Override published host ports                        |
 | `pre_deploy`          | array         | Override pre-deploy hooks                            |
 | `post_deploy`         | array         | Override post-deploy hooks                           |
 | `network`             | string        | Override docker network                              |
@@ -375,7 +377,7 @@ When using multi-target deployments, each target can override base configuration
 - Only specified fields in targets override the base
 - **Exception:** Environment variables (`env`) are merged - target values override base values with the same name, while preserving other base variables
 - `global_pre_deploy` and `global_post_deploy` run once regardless of targets
-- The `deployment_strategy` default is resolved per target after inheritance: a target whose final configuration has no domains defaults to `replace`. A root `deployment_strategy: "rolling"` inherited by such a target fails validation, so set `replace` on that target instead
+- The `deployment_strategy` default is resolved per target after inheritance: a target whose final configuration has no domains, or publishes raw host `ports`, defaults to `replace`. A root `deployment_strategy: "rolling"` inherited by such a target fails validation, so set `replace` on that target instead
 
 ### Example
 
@@ -445,5 +447,6 @@ Validate your configuration file:
 - [Environment Variables](/docs/environment-variables)
 - [Domain Configuration](/docs/domain-configuration)
 - [Volume Configuration](/docs/volumes)
+- [Published Ports](/docs/ports)
 - [Image Configuration](/docs/image-configuration)
 - [Secret Providers](/docs/secret-providers)
