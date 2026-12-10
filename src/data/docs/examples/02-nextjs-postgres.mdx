@@ -395,6 +395,7 @@ Create `.dockerignore`:
   .next
   .DS_Store
   .env*
+  haloy.yaml
 `} lang="text" />
 
 ## Haloy Configuration
@@ -427,6 +428,7 @@ For PostgreSQL, we need to deploy two services: the database and the application
       domains:
         - domain: my-app.example.com
       port: 3000
+      health_check_path: /health
 `} lang="yaml" />
 
 **Important:** Replace `your-server.haloy.dev` with the actual server domain you configured during the [Quickstart setup](/docs/quickstart). This should match the server where you installed the Haloy daemon.

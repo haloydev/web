@@ -411,11 +411,13 @@ We need to exclude files from the built Docker image. Notice `*.db` is excluded.
   dist
   .DS_Store
   *.db
+  .env*
+  haloy.yaml
 `} lang="text" />
 
 ## Haloy Configuration
 
-Create `haloy.yml`:
+Create `haloy.yaml`:
 
 This file tells the `haloy` CLI tool how to deploy your app. It's pretty simple and straightforward.
 

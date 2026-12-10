@@ -450,13 +450,15 @@ Create `.dockerignore`:
   *.md
   dist
   .DS_Store
+  .env*
+  haloy.yaml
 `} lang="text" />
 
 ## Haloy Configuration
 
-Create `haloy.yml`:
+Create `haloy.yaml`:
 
-For PostgreSQL, we need to deploy two services: the database and the application. We can define both in a single `haloy.yml` file.
+For PostgreSQL, we need to deploy two services: the database and the application. We can define both in a single `haloy.yaml` file.
 
 <Code code={`
   # Global server and environment variables shared across targets
@@ -482,6 +484,7 @@ For PostgreSQL, we need to deploy two services: the database and the application
       domains:
         - domain: my-app.example.com
       port: 3000
+      health_check_path: /health
       env:
         - name: DATABASE_URL
           value: "postgres://\${POSTGRES_USER}:\${POSTGRES_PASSWORD}@postgres:5432/\${POSTGRES_DB}"
