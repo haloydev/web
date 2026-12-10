@@ -92,6 +92,7 @@ Update `myproject/settings.py` for production deployment:
   ]
 
   MIDDLEWARE = [
+      'myproject.middleware.HealthCheckMiddleware',
       'django.middleware.security.SecurityMiddleware',
       'whitenoise.middleware.WhiteNoiseMiddleware',
       'django.contrib.sessions.middleware.SessionMiddleware',
@@ -155,12 +156,37 @@ Update `myproject/settings.py` for production deployment:
 
 Key configuration points:
 
+- **Health check middleware** handles `/health` before `ALLOWED_HOSTS` validation runs (Haloy's health monitor probes containers by internal Docker IP)
 - **Environment variables** for sensitive settings (`SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`)
 - **WhiteNoise middleware** for serving static files in production
 - **DATABASE_PATH** environment variable allows configuring the database location for persistent volumes
 - **CSRF_TRUSTED_ORIGINS** and **SECURE_PROXY_SSL_HEADER** are required when running behind a reverse proxy like Haloy
 
-### 2. Create Models
+### 2. Create Health Check Middleware
+
+Create `myproject/middleware.py`:
+
+<Code code={`
+  from django.http import JsonResponse
+
+
+  class HealthCheckMiddleware:
+      """Respond to /health before ALLOWED_HOSTS validation runs.
+
+      Haloy's health monitor probes containers by their internal Docker IP,
+      which is not included in DJANGO_ALLOWED_HOSTS.
+      """
+
+      def __init__(self, get_response):
+          self.get_response = get_response
+
+      def __call__(self, request):
+          if request.path == "/health":
+              return JsonResponse({"status": "ok"})
+          return self.get_response(request)
+`} lang="python" />
+
+### 3. Create Models
 
 Update `polls/models.py`:
 
@@ -195,7 +221,7 @@ Update `polls/models.py`:
           return self.choice_text
 `} lang="python" />
 
-### 3. Create Views
+### 4. Create Views
 
 Update `polls/views.py`:
 
@@ -251,7 +277,7 @@ Update `polls/views.py`:
           return HttpResponseRedirect(reverse("polls:results", args=(question.id,)))
 `} lang="python" />
 
-### 4. Configure URLs
+### 5. Configure URLs
 
 Create `polls/urls.py`:
 
@@ -282,7 +308,7 @@ Update `myproject/urls.py`:
   ]
 `} lang="python" />
 
-### 5. Create Templates
+### 6. Create Templates
 
 First, create the template directories:
 
@@ -361,7 +387,7 @@ Create `polls/templates/polls/results.html`:
   <a href="{% url 'polls:detail' question.id %}">Vote again?</a>
 `} lang="html" />
 
-### 6. Configure Admin
+### 7. Configure Admin
 
 Update `polls/admin.py`:
 
@@ -386,7 +412,7 @@ Update `polls/admin.py`:
   admin.site.register(Question, QuestionAdmin)
 `} lang="python" />
 
-### 7. Create Static Files
+### 8. Create Static Files
 
 First, create the static directory:
 
@@ -406,7 +432,7 @@ Create `polls/static/polls/style.css`:
   }
 `} lang="css" />
 
-### 8. Generate and Run Migrations
+### 9. Generate and Run Migrations
 
 First, create the migration files for your models:
 
@@ -436,9 +462,6 @@ Create `Dockerfile`:
 
   WORKDIR /app
 
-  RUN apt-get update && apt-get install -y --no-install-recommends \\
-      && rm -rf /var/lib/apt/lists/*
-
   COPY requirements.txt .
   RUN pip install --no-cache-dir -r requirements.txt
 
@@ -451,14 +474,14 @@ Create `Dockerfile`:
   EXPOSE 8000
 
   HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \\
-      CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/')" || exit 1
+      CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" || exit 1
 
   CMD [ "sh", "-c", "python manage.py migrate --noinput && gunicorn --bind 0.0.0.0:8000 --workers 2 --threads 4 myproject.wsgi:application" ]
 `} lang="dockerfile" />
 
 Key points:
 
-- Uses `python:3.13-slim` for a smaller image
+- Uses `python:3.14-slim` for a smaller image
 - Collects static files at build time
 - Runs migrations at container startup (safe because Django migrations are idempotent)
 - Uses Gunicorn as the production WSGI server
@@ -486,6 +509,7 @@ Create `.dockerignore`:
   .idea
   *.md
   .DS_Store
+  haloy.yaml
 `} lang="text" />
 
   **Note:** If you plan to add this project to a git repository it would also be beneficial with a `.gitignore` file. Check out the [source code](https://github.com/haloydev/examples/tree/main/django) for an example.
@@ -502,6 +526,7 @@ This file tells the `haloy` CLI tool how to deploy your app. Change the domain t
   domains:
     - domain: my-app.example.com
   port: 8000
+  health_check_path: /health
   env:
     - name: DJANGO_DEBUG
       value: "False"
@@ -528,8 +553,9 @@ This file tells the `haloy` CLI tool how to deploy your app. Change the domain t
 | `name`    | Unique identifier for your application                                   |
 | `server`  | Your Haloy server domain                                                 |
 | `domains` | Public domain(s) for your app (HTTPS is automatic)                       |
-| `port`    | The port your app listens on inside the container (Gunicorn uses 8000)   |
-| `env`     | Environment variables passed to your container                           |
+| `port`              | The port your app listens on inside the container (Gunicorn uses 8000)   |
+| `health_check_path` | Health check endpoint that bypasses Django `ALLOWED_HOSTS` checks        |
+| `env`               | Environment variables passed to your container                           |
 | `volumes` | Persistent storage - **critical for SQLite data**                        |
 
 ### Environment Variables Explained
@@ -571,6 +597,7 @@ Haloy supports secret providers like 1Password and SOPS to securely manage crede
   domains:
     - domain: my-app.example.com
   port: 8000
+  health_check_path: /health
   env:
     - name: DJANGO_DEBUG
       value: "False"
