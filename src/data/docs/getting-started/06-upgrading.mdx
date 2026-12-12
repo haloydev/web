@@ -12,7 +12,11 @@ import CodeTabPanel from '@/components/code-tabs/code-tab-panel.astro';
 
 ## Quick Upgrade
 
-SSH into your server and run:
+SSH into your server and check the Docker Engine API version.
+
+<Code code="docker version --format '{{.Server.APIVersion}}'" lang="bash" />
+
+If the result is below `1.40`, upgrade Docker Engine to 19.03 or later first. Then run the Haloy upgrade script.
 
 <Code code="curl -fsSL https://sh.haloy.dev/upgrade-server.sh | sh" lang="bash" />
 
