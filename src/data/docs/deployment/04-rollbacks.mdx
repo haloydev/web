@@ -9,6 +9,8 @@ import Code from '@/components/code.astro';
 
 Roll back to previous deployments when issues arise. Haloy supports different rollback strategies based on your needs.
 
+**Check domain security before rolling back.** A rollback can reopen direct origin access or restore an old CA. For `client_auth.ca_file`, Haloy restores the public CA bundle saved at deployment time, even if the local file has changed or been removed. If the earlier deployment lacks your current [mutual TLS or Cloudflare settings](/docs/cloudflare), redeploy the known-good image with the current domain policy instead.
+
 ## Rollback Strategies
 
 Haloy supports three rollback strategies:

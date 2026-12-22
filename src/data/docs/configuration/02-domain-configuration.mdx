@@ -24,7 +24,7 @@ The `domain` value is the canonical hostname for the route. Haloy routes HTTPS t
 
 ## DNS Requirements
 
-Before deploying, every `domain` and `aliases` entry must resolve to the Haloy server.
+Before deploying, point every `domain` and `aliases` entry to the Haloy server. If you use a proxy, configure Haloy as the origin for each hostname.
 
 | Record | Use for | Example |
 | ------ | ------- | ------- |
@@ -34,7 +34,13 @@ Before deploying, every `domain` and `aliases` entry must resolve to the Haloy s
 
 `haloy-proxy` listens on ports `80` and `443`, handles HTTP to HTTPS redirects, and serves TLS certificates requested by `haloyd`. Do not include a protocol, path, or port in `domain`; use only the hostname.
 
-Cloudflare users: DNS-only mode is the simplest setup. If you proxy through Cloudflare, use **Full (Strict)** SSL/TLS mode, not Flexible mode.
+For DNS-only records, visitors connect directly to Haloy. For proxied Cloudflare records, use **Full (strict)** and follow [Cloudflare Origin Authentication](/docs/cloudflare) to restrict origin access and restore visitor IPs.
+
+## Mutual TLS
+
+To restrict an HTTPS domain to clients with a valid certificate, point [`client_auth.ca_file`](/docs/configuration-reference#domain-options) at your public CA bundle or embed it with `client_auth.ca_pem` on that domain. `haloy-proxy` verifies the client certificate before serving the application or redirecting an alias. Other domain entries keep their own settings, even when they point to the same target.
+
+Check every route to a protected application. A second, public domain on the same target still lets visitors reach the same backend. The application policy does not change the Haloy API hostname, internal health checks, HTTP redirects or HTTP-01 certificate challenges.
 
 ## Aliases
 

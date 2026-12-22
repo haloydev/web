@@ -124,6 +124,43 @@ These options define a deployment unit.
 | `post_deploy`         | array          | No          | Commands to run after deploy (per target)                                                                                                                                                                     |
 | `network`             | string         | No          | Docker network for the container. (default: `haloy`)                                                                                                                                                          |
 
+## Domain Options
+
+Each entry in `domains` configures one application hostname. A target that sets `domains` replaces the entire inherited list, including its security settings.
+
+| YAML / TOML | JSON | Type | Description |
+| --- | --- | --- | --- |
+| `domain` | `domain` | string | Required canonical hostname. |
+| `aliases` | `aliases` | string[] | Additional hostnames that inherit the same policy and redirect to `domain`. |
+| `client_auth.ca_file` | `clientAuth.caFile` | string | Local path to a PEM bundle of trusted CA certificates for mutual TLS (mTLS). |
+| `client_auth.ca_pem` | `clientAuth.caPem` | string | Inline PEM bundle of trusted CA certificates. |
+| `trusted_proxy` | `trustedProxy` | string | Optional. The only supported value is `cloudflare`. Requires `client_auth` and enables [Cloudflare visitor IP restoration](/docs/cloudflare). |
+
+Omit `client_auth` and `trusted_proxy` to keep the existing HTTPS and forwarding behavior. To require client certificates without trusting a proxy header, use `client_auth` alone. Set exactly one of `ca_file` and `ca_pem`.
+
+<Code lang="yaml" code={`
+  domains:
+    - domain: private.example.com
+      client_auth:
+        ca_file: ./certs/client-ca.pem
+`} />
+
+`haloy validate-config` and `haloy deploy` read the file on the machine running the CLI. Relative paths start in the directory containing the configuration file. Absolute paths also work. The CLI sends the certificate contents to the server and saves them with the deployment for [rollbacks](/docs/rollbacks). Redeploy to apply changes to the file.
+
+For an inline bundle, replace the placeholder with the full public CA certificate before validating.
+
+<Code lang="yaml" code={`
+  domains:
+    - domain: private.example.com
+      client_auth:
+        ca_pem: |
+          -----BEGIN CERTIFICATE-----
+          ...base64 CA certificate...
+          -----END CERTIFICATE-----
+`} />
+
+Use one or more PEM `CERTIFICATE` blocks containing only CA certificates. Each must have the CA basic constraint and permit certificate signing if key usage is specified. Never include a private key. Haloy accepts any valid TLS client certificate chaining to these CAs, so dedicate each CA to the clients allowed on that domain.
+
 ## Readiness Stabilization
 
 Use `min_ready_seconds` to require a container to stay healthy for a minimum period after it first passes health checks. This helps catch containers that start successfully and then crash a few seconds later.

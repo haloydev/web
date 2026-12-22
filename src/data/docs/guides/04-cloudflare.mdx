@@ -1,0 +1,67 @@
+---
+title: 'Cloudflare Origin Authentication'
+slug: 'cloudflare'
+section: guides
+description: 'Protect a Haloy origin with mutual TLS and custom Cloudflare Authenticated Origin Pulls, then pass a single visitor IP to the application.'
+---
+
+import Code from '@/components/code.astro';
+
+Use [Authenticated Origin Pulls (AOP)](https://developers.cloudflare.com/ssl/origin-configuration/authenticated-origin-pull/) to make Cloudflare present a client certificate to `haloy-proxy`. Visitors still use ordinary HTTPS. Haloy checks the certificate and the connection's source IP before accepting a visitor IP from Cloudflare.
+
+## Prepare a staging hostname
+
+1. [Upgrade](/docs/upgrading) `haloy-proxy`, `haloyd` and the `haloy` CLI, including CI runners, to releases supporting [domain mTLS](/docs/domain-configuration#mutual-tls). Older CLIs can silently drop the new fields. Check `haloy version` and `haloy server version --components`. Confirm the running proxy meets the daemon’s requirements and reports at least generation 4 and schema 2.
+2. Use an isolated staging app with a valid origin HTTPS certificate. Set its DNS record to **Proxied** and select [Full (strict)](https://developers.cloudflare.com/ssl/origin-configuration/ssl-modes/full-strict/) so Cloudflare verifies Haloy's server certificate. Keep `/.well-known/acme-challenge/` reachable on port `80` for [HTTP-01 renewal](https://letsencrypt.org/docs/challenge-types/#http-01-challenge).
+3. Ensure Cloudflare connects directly to `haloy-proxy`. A load balancer that hides Cloudflare's source address breaks this check. Cloudflare Tunnel does not support AOP.
+4. Restrict backend access before trusting forwarded headers. Do not publish the app's HTTP port through [`ports`](/docs/ports). Other containers on the shared `haloy` [Docker bridge](https://docs.docker.com/engine/network/drivers/bridge/) can still reach it. Isolate untrusted workloads or enforce network rules so only the proxy can send application requests. Allow internal health checks separately.
+
+## Configure Cloudflare
+
+Issue a TLS client certificate from a CA dedicated to this hostname or zone. Use separate CAs for staging and production. Haloy trusts the issuing CA, so a different client certificate signed by the same CA can also authenticate. **Avoid global AOP** because its certificate is shared across Cloudflare accounts.
+
+Under **SSL/TLS → Origin Server → Authenticated Origin Pulls**, upload the **client certificate and its private key**. Associate every hostname, including aliases, using [per-hostname AOP](https://developers.cloudflare.com/ssl/origin-configuration/authenticated-origin-pull/set-up/per-hostname/), or enable [zone-level AOP](https://developers.cloudflare.com/ssl/origin-configuration/authenticated-origin-pull/set-up/zone-level/) if the whole zone shares one trust policy. Keep the CA private key offline.
+
+Leave **Remove visitor IP headers** disabled and avoid **Pseudo IPv4 → Overwrite Headers**. Review [Workers and visitor headers](https://developers.cloudflare.com/fundamentals/reference/http-headers/#cf-connecting-ip-in-worker-subrequests). A same-zone Worker can change `CF-Connecting-IP` through `x-real-ip`, and cross-zone subrequests can identify the Worker instead of the visitor.
+
+## Deploy and verify
+
+Save the **public CA certificate** that signed the AOP client certificate in `certs/cloudflare-staging-ca.pem` beside your app’s `haloy.yaml`. You can commit this public certificate to Git. Keep all private keys out of the repository and Haloy.
+
+The example assumes a `Dockerfile` next to `haloy.yaml`. Replace the hostnames and apply the same protection to every hostname that can reach this backend.
+
+<Code lang="yaml" code={`
+  name: staging
+  server: haloy.example.com
+  domains:
+    - domain: staging.example.com
+      client_auth:
+        ca_file: ./certs/cloudflare-staging-ca.pem
+      trusted_proxy: cloudflare
+`} />
+
+<Code lang="bash" code={`
+  haloy validate-config
+  haloy deploy
+`} />
+
+The CLI reads the file relative to the configuration file and sends the validated CA bundle to the daemon. Include the file in your CI checkout. You can also [embed the PEM directly](/docs/configuration-reference#domain-options).
+
+After verifying the client certificate, Haloy requires the connection to come from one of the [Cloudflare IPv4 or IPv6 ranges](https://www.cloudflare.com/ips/) bundled with `haloy-proxy`. It rejects missing, repeated or malformed `CF-Connecting-IP` values. Haloy replaces `X-Forwarded-For` with the single visitor IP and removes `CF-Connecting-IP`. Configure the app to read only `X-Forwarded-For` from the trusted proxy.
+
+Use an uncached staging endpoint and check the request at the backend. Replace `203.0.113.10` with your origin IP.
+
+<Code lang="bash" code={`
+  curl -i -H 'X-Forwarded-For: 192.0.2.1' https://staging.example.com/
+  curl -i --resolve staging.example.com:443:203.0.113.10 https://staging.example.com/
+`} />
+
+The first request should reach the app with only your public IP in `X-Forwarded-For`. The second connects directly without a client certificate and must fail during TLS. Repeat for every origin and alias, checking for the expected redirect on proxied aliases.
+
+If your app already verifies Cloudflare headers, keep that guard in place on the live route. Test the new app and proxy policy together on a separate route before switching traffic. An old app expecting `CF-Connecting-IP` will reject the new requests.
+
+## Renewal and recovery
+
+Monitor client and CA expiry separately from Haloy's server certificates. Renew the client certificate in Cloudflare before it expires. To rotate the CA, put both public CA certificates in the PEM file and redeploy. Switch Cloudflare to the new client certificate, verify every hostname, then remove the old CA from the file and redeploy.
+
+If verification fails, keep traffic on a verified deployment while you check AOP associations, certificate chains, [proxy updates](/docs/upgrading#upgrading-haloy-proxy) and header rules. Switching to DNS-only breaks access. Removing the policy or [rolling back](/docs/rollbacks) to an unprotected configuration can expose the origin.

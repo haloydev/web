@@ -104,14 +104,9 @@ SSH into your server and run the upgrade script:
 
 Do not re-run the original `install-haloyd.sh` script to upgrade. While it won't overwrite your configuration or data, it will replace your systemd/OpenRC service files, discarding any manual customizations.
 
-This script supports systemd, OpenRC, and SysVinit. On current split-proxy installs, the default upgrade updates `haloyd` only:
+This script supports systemd, OpenRC, and SysVinit. On split-proxy installs, the script checks the proxy generation and routing schema required by the target `haloyd`. If the installed proxy is too old, the script upgrades it first. **Plan for a brief traffic pause** when upgrading from a release without [domain mTLS](/docs/domain-configuration#mutual-tls) to one that supports it.
 
-1. Download the latest `haloyd` binary
-2. Stop `haloyd`
-3. Replace the binary
-4. Restart `haloyd`
-
-`haloy-proxy` keeps serving application traffic while `haloyd` is stopped.
+When `haloy-proxy` is compatible, the script leaves it running and replaces only `haloyd`. The proxy keeps serving application traffic while `haloyd` is stopped.
 
 ### First Upgrade From a Pre-Split Install
 
@@ -124,11 +119,9 @@ Older installs ran the proxy inside `haloyd`. The first upgrade to the split-pro
 
 Expect a brief traffic gap during this one-time migration while the public ports move. If migration fails, the script rolls back the partial proxy install and restores the previous `haloyd` service.
 
-Future `haloyd` upgrades do not interrupt traffic.
-
 ## Upgrading haloy-proxy
 
-Most upgrades only need the default `haloyd` path. Upgrade the proxy separately when a release specifically changes the proxy, the proxy wire format, or the upgrade output tells you to do it later:
+To pick up changes such as updated Cloudflare IP ranges when the installed proxy is still compatible, upgrade it separately:
 
 <Code code="curl -fsSL https://sh.haloy.dev/upgrade-server.sh | sh -s -- --component=proxy" lang="bash" />
 
@@ -140,7 +133,7 @@ After a successful one-time migration, the upgrade script prints this reminder: 
 
 Upgrading `haloy-proxy` briefly pauses public traffic because the proxy owns ports `80` and `443`.
 
-In rare releases the routing snapshot format changes. `haloy-proxy` rejects snapshots with a newer schema version than it understands and keeps serving its last known routes, so when release notes mention a snapshot schema change, upgrade `haloy-proxy` first, then `haloyd`.
+If you upgrade binaries manually, upgrade `haloy-proxy` first, then `haloyd`. A proxy that rejects a newer routing schema can keep serving the previous routes without your new security settings.
 
 ### Verify Server Upgrade
 
