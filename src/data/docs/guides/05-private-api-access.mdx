@@ -1,0 +1,148 @@
+---
+title: 'Private API Access'
+slug: 'private-api-access'
+section: guides
+description: 'Reach the Haloy API over Tailscale or WireGuard, or from the server itself, without a public domain or an open API port.'
+---
+
+import Code from '@/components/code.astro';
+
+The Haloy API does not need a public domain. `haloyd` always serves it on `127.0.0.1:9922`, and you can reach it in three ways:
+
+| Access | Server address in the CLI | Encryption |
+|--------|---------------------------|------------|
+| [On the server](#on-the-server) | `localhost` | Not needed, traffic stays on the machine |
+| [Tailscale](#tailscale) | `my-server.tailnet.ts.net:8443` | HTTPS with a certificate from Tailscale, inside the VPN |
+| [WireGuard](#wireguard) | `http://10.0.0.1:9922` | WireGuard |
+
+Private access only affects the API. Your apps keep their own domains and certificates. You need the API token in every case.
+
+This requires a Haloy release with `api-listen` and support for ports in server addresses. [Upgrade](/docs/upgrading) both `haloyd` and the `haloy` CLI, including CI runners, first.
+
+## On the Server
+
+Connect to the server with SSH and run the CLI there. This works on every installation, with or without an API domain:
+
+<Code code="haloy server add localhost <token>" lang="bash" />
+
+Set `server: localhost` in `haloy.yaml`. The API only accepts `localhost` requests that come from the server itself.
+
+## Tailscale
+
+[Install Tailscale](https://tailscale.com/docs/install) on the server and on your own machine. MagicDNS and [HTTPS certificates](https://tailscale.com/docs/how-to/set-up-https-certificates) must be enabled for your tailnet.
+
+On the server, forward a tailnet-only HTTPS port to the API:
+
+<Code code="tailscale serve --bg --https=8443 http://127.0.0.1:9922" lang="bash" />
+
+Port `443` belongs to `haloy-proxy`, so use another port. The setting survives reboots. Use `tailscale serve`, not `tailscale funnel`, which publishes to the internet.
+
+On your machine, add the server with its full tailnet name:
+
+<Code code="haloy server add my-server.tailnet.ts.net:8443 <token>" lang="bash" />
+
+## WireGuard
+
+Set up a [WireGuard](https://www.wireguard.com/quickstart/) connection between the server and your machine. Then tell `haloyd` to also listen on the server's WireGuard address, here `10.0.0.1`:
+
+<Code code={`
+  haloyd config set api-listen 10.0.0.1
+  systemctl restart haloyd
+  haloyd verify
+`} lang="bash" />
+
+The address must be private, and the port is always `9922`. If the WireGuard interface comes up after `haloyd`, the API becomes available there within a few seconds.
+
+On your machine, include `http://` in the address:
+
+<Code code="haloy server add http://10.0.0.1:9922 <token>" lang="bash" />
+
+WireGuard encrypts the connection, so the API uses plain HTTP inside it. The CLI refuses plain HTTP to public addresses. **It cannot tell whether the VPN is connected.** If it is down, another machine on your local network could have the same private address and receive your token. Choose a WireGuard subnet that is unlikely to be used by other networks.
+
+Do not set `api-listen` to an address on a network you share with machines you don't trust, such as some cloud provider networks.
+
+## Move From a Public Domain
+
+Do this in order so you don't lose access:
+
+1. Check that you can use SSH over the VPN, and that you can open your provider's console if the VPN fails.
+2. Set up Tailscale or WireGuard as described above and run `haloy server add` with the new address.
+3. Change `server` in each `haloy.yaml` to exactly the same address, including the port and any `http://`.
+4. Run `haloy status` and a deploy over the VPN.
+5. Remove the public API domain on the server:
+
+<Code code={`
+  haloyd config set api-domain ""
+  systemctl restart haloyd
+`} lang="bash" />
+
+You can then delete the domain's DNS record and run `haloy server delete <old-domain>`.
+
+## Firewall
+
+Once everything works over the VPN, close what the public no longer needs:
+
+- **SSH:** allow it only over the VPN.
+- **WireGuard:** allow its UDP port from the internet, and TCP port `9922` only on the WireGuard interface.
+- **Tailscale:** it usually needs no open inbound ports.
+
+Ports `80` and `443` serve your apps, so they must stay reachable. If all your apps are behind Cloudflare, you can [restrict both ports to Cloudflare](/docs/cloudflare#restrict-ports-to-cloudflare), which leaves Cloudflare as the only public way in.
+
+If you use `ufw`, this allows the API on the WireGuard interface `wg0`:
+
+<Code code="ufw allow in on wg0 to any port 9922 proto tcp" lang="bash" />
+
+[Ports published by Docker](/docs/ports#firewall-behavior) bypass `ufw` and `firewalld`. Use your provider's firewall if it has one.
+
+## Deploy From CI
+
+A CI runner must join the VPN before it deploys. This GitHub Actions example uses the [Tailscale action](https://tailscale.com/docs/integrations/github/github-action) with workload identity federation, so no Tailscale secret is stored in GitHub:
+
+<Code code={`
+  jobs:
+    deploy:
+      runs-on: ubuntu-latest
+      permissions:
+        contents: read
+        id-token: write
+      steps:
+        - uses: actions/checkout@v4
+        - uses: tailscale/github-action@v4
+          with:
+            oauth-client-id: \${{ secrets.TS_OAUTH_CLIENT_ID }}
+            audience: \${{ secrets.TS_AUDIENCE }}
+            tags: tag:ci
+        - uses: haloydev/deploy-action@v1
+          with:
+            api-token: \${{ secrets.HALOY_API_TOKEN }}
+`} lang="yaml" />
+
+Create the `tag:ci` tag in your tailnet policy and give it access only to port `8443` on your server.
+
+A self-hosted runner on the server itself can use `server: localhost` instead.
+
+## Troubleshooting
+
+Start with `haloyd verify` on the server. If it passes, the problem is the address, the VPN or a firewall.
+
+### No API Token Found
+
+The `server` value in `haloy.yaml` must match the address you added, including the port and any `http://`. Compare it with the output of:
+
+<Code code="haloy server list" lang="bash" />
+
+### Server Gave HTTP Response to HTTPS Client
+
+The address is missing `http://`, so the CLI tried HTTPS. Use `http://10.0.0.1:9922` for WireGuard, both in `haloy server add` and in `haloy.yaml`.
+
+### Refusing to Send the API Token Over Plain HTTP
+
+The address starts with `http://` but points to a public IP. Remove `http://` if the server has a [public API domain](/docs/server-installation#1-point-your-domain-to-the-server), or use its VPN address.
+
+### Connection Times Out or Is Refused
+
+1. Check that the VPN is connected on both machines with `tailscale status` or `wg show`.
+2. For WireGuard, check that your firewall allows TCP port `9922` on the WireGuard interface, and that `haloyd config get api-listen` prints the server's WireGuard address. Restart `haloyd` after changing it.
+3. For Tailscale, run `tailscale serve status` on the server, and check that your tailnet policy allows access to port `8443`.
+
+If you are locked out, connect through your provider's console and use [`server: localhost`](#on-the-server) from there.

@@ -58,10 +58,10 @@ A host port can only be bound by one container at a time, which imposes a few ru
 - **Single replica**: `replicas` cannot be greater than `1`.
 - **Bridge network required**: `ports` cannot be used with `network: "host"` or `network: "none"`.
 - **Reserved TCP host ports**: TCP host ports used by Haloy itself cannot be published:
-  - `80/tcp` — `haloy-proxy` (HTTP)
-  - `443/tcp` — `haloy-proxy` (HTTPS)
-  - `8080/tcp` — `haloyd` ACME challenge listener
-  - `9922/tcp` — `haloyd` API
+  - `80/tcp`: `haloy-proxy` (HTTP)
+  - `443/tcp`: `haloy-proxy` (HTTPS)
+  - `8080/tcp`: `haloyd` ACME challenge listener
+  - `9922/tcp`: `haloyd` API, on loopback and on the [private address](/docs/private-api-access#wireguard) if configured
 
   UDP on those port numbers (for example, `"443:443/udp"`) and mapping a different host port to a reserved container port (for example, `"3000:8080"`) are allowed.
 

@@ -60,6 +60,28 @@ The first request should reach the app with only your public IP in `X-Forwarded-
 
 If your app already verifies Cloudflare headers, keep that guard in place on the live route. Test the new app and proxy policy together on a separate route before switching traffic. An old app expecting `CF-Connecting-IP` will reject the new requests.
 
+## Restrict ports to Cloudflare
+
+Mutual TLS protects each hostname where you configure it. A firewall also blocks direct connections to every other hostname and to the server's IP address.
+
+Before you start:
+
+- Every app on the server must use a **Proxied** DNS record. Visitors to DNS-only hostnames will be blocked.
+- The Haloy API must stay reachable. Set up [private API access](/docs/private-api-access) first, so deploys don't depend on ports `80` and `443`.
+
+Then allow TCP ports `80` and `443` only from [Cloudflare's IPv4 and IPv6 ranges](https://www.cloudflare.com/ips/), and update the rules when Cloudflare changes them. Keep port `80` open to Cloudflare, because Haloy uses it to issue and renew certificates.
+
+Use your provider's firewall if it has one. [Ports published by Docker](/docs/ports#firewall-behavior) bypass `ufw` and `firewalld` on the server.
+
+Test from a machine outside Cloudflare, replacing `203.0.113.10` with your origin IP:
+
+<Code lang="bash" code={`
+  curl -I https://app.example.com/
+  curl -kI --connect-timeout 5 https://203.0.113.10/
+`} />
+
+The first request goes through Cloudflare and must work. The second goes directly to the server and must time out or be refused. Also deploy a new test hostname to confirm that certificates can still be issued.
+
 ## Renewal and recovery
 
 Monitor client and CA expiry separately from Haloy's server certificates. Renew the client certificate in Cloudflare before it expires. To rotate the CA, put both public CA certificates in the PEM file and redeploy. Switch Cloudflare to the new client certificate, verify every hostname, then remove the old CA from the file and redeploy.

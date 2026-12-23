@@ -83,6 +83,12 @@ Get or set configuration values.
   # Set a configuration value
   haloyd config set api-domain haloy.newdomain.com
 
+  # Also serve the API on a private VPN address
+  haloyd config set api-listen 10.0.0.1
+
+  # Remove a value
+  haloyd config set api-domain ""
+
   # Replace the API token
   haloyd config generate-token
 `} lang="bash" />
@@ -100,6 +106,7 @@ Get or set configuration values.
 
 <div class="list-unstyled">
 - `api-domain` - The domain for the Haloy API (`get` and `set`)
+- `api-listen` - A private IP address to also serve the API on, over plain HTTP on port `9922` (`get` and `set`). See [Private API Access](/docs/private-api-access)
 - `api-token` - The API authentication token (`get` only, use `generate-token` to replace it)
 </div>
 
@@ -122,6 +129,7 @@ Verify the haloyd installation and check system health.
 - Docker daemon is accessible
 - Docker network exists
 - API is responding (if running)
+- API is responding on the private address (if `api-listen` is set)
 </div>
 
 **Example output:**

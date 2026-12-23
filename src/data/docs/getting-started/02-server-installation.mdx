@@ -15,14 +15,14 @@ Haloy installs two server daemons:
 - `haloyd` manages deployments, Docker discovery, health checks, API access, certificates, and routing snapshots.
 - `haloy-proxy` owns ports `80` and `443`, terminates HTTPS, and keeps serving traffic while `haloyd` restarts or upgrades.
 
-After running the installation script, you'll need to configure your server with a domain for remote access.
+After running the installation script, choose how to reach the Haloy API: through a public domain as described here, [over a VPN](/docs/private-api-access), or [from the server itself](#same-server-deployment).
 
 ## Prerequisites
 
 - Linux server (Debian/Ubuntu, RHEL/CentOS, Alpine, or other distributions)
 - Docker Engine 19.03 or later (API 1.40+) installed and running. The script [installs Docker automatically](#docker-installation) if it's missing.
 - Root or sudo access
-- A domain or subdomain pointing to your server (for HTTPS API access)
+- A domain or subdomain pointing to your server, unless you use [private API access](/docs/private-api-access)
 
 ## Quick Install (with configuration)
 
@@ -62,7 +62,7 @@ If you already have a domain pointing to your server:
 
 **Note:** Server-side examples in this guide assume you're logged in as root. If you're using a sudo user, use `| sudo sh` for the install command, then run `sudo -i` before following the remaining server commands.
 
-After installation, the script will display your server's public IP address. You'll need to:
+After installation, the script will display your server's public IP address. To use a public API domain, you'll need to:
 
 ### 1. Point your domain to the server
 
@@ -358,6 +358,8 @@ The haloyd configuration file is located at `/etc/haloy/haloyd.yaml`:
 <Code lang="yaml" code={`
   api:
     domain: haloy.yourserver.com
+    # Optional: also serve the API on a private VPN address
+    # listen: 10.0.0.1
   health_monitor:
     enabled: true
     interval: "15s"
@@ -403,7 +405,7 @@ This checks:
 - Data directory
 - Docker connectivity
 - Docker network
-- API health
+- API health, including the private address if `api-listen` is set
 
 ## Same-Server Deployment
 
@@ -415,6 +417,8 @@ This is useful for:
 - Single-server setups
 - CI/CD pipelines running on the server
 - Situations where external API access isn't available
+
+It works with or without an API domain.
 
 ## Troubleshooting
 
@@ -446,7 +450,7 @@ Common issues:
 
 ### Cannot Connect to API
 
-`haloyd` serves its API on a loopback port only. `haloy-proxy` terminates HTTPS and forwards API traffic to it, so the API is unreachable if `haloy-proxy` is down, even when `haloyd` is running.
+Through a public domain or `localhost`, `haloy-proxy` forwards API traffic to `haloyd`, so the API is unreachable if `haloy-proxy` is down, even when `haloyd` is running. For Tailscale or WireGuard, see [Private API Access troubleshooting](/docs/private-api-access#troubleshooting).
 
 Verify both services are running and listening:
 
@@ -458,7 +462,7 @@ systemctl status haloyd haloy-proxy
 ss -tlnp | grep -E 'haloyd|haloy-proxy'
 
 # Test API locally
-curl -k https://localhost/health
+curl http://localhost/health
 `} lang="bash" />
 
 ### Verify Docker Access

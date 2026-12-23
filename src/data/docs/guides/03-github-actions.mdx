@@ -175,6 +175,10 @@ The action downloads the Haloy CLI for the runner's platform, sets `HALOY_API_TO
 
 Your API token is stored as a GitHub Actions secret and never exposed in logs. It authenticates using the same bearer token mechanism as the CLI, so no additional server-side configuration is needed.
 
+## Private API
+
+If your API is only reachable over a VPN, the runner must join it before deploying. See [Deploy From CI](/docs/private-api-access#deploy-from-ci).
+
 ## Without the Action
 
 If you'd rather skip the action, you can install the CLI directly:

@@ -294,15 +294,18 @@ Create a template for required tokens:
 ## Server Domain Format
 
 When adding servers:
-- Use just the domain name (e.g., `haloy.example.com`)
+- Use a domain name or IP address, with a port if it isn't `443` (e.g., `haloy.example.com`)
 - You don't need to include `https://` - Haloy adds it automatically
-- For local development: `localhost` or `127.0.0.1`
+- On the server itself or for local development: `localhost` or `127.0.0.1`
+- Include `http://` only for a private address without HTTPS, such as a [WireGuard address](/docs/private-api-access#wireguard)
+- Use the same address as `server` in `haloy.yaml`, because Haloy uses it to find the token
 
 **Valid:**
 
 <Code code={`
   haloy server add haloy.example.com <token>
-  haloy server add 192.168.1.100 <token>
+  haloy server add my-server.tailnet.ts.net:8443 <token>
+  haloy server add http://10.0.0.1:9922 <token>
   haloy server add localhost <token>
 `} lang="bash"
 />
@@ -310,8 +313,8 @@ When adding servers:
 **Invalid:**
 
 <Code code={`
-  haloy server add https://haloy.example.com <token>  # Remove https://
-  haloy server add haloy.example.com:443 <token>        # Remove port
+  haloy server add http://203.0.113.10 <token>  # Plain HTTP to a public address
+  haloy server add my-server <token>            # Use the full domain name
 `} lang="bash"
 />
 

@@ -422,6 +422,13 @@ Add a server to your local configuration.
   # Example
   haloy server add haloy.example.com abc123token456
 
+  # haloyd on this machine
+  haloy server add localhost abc123token456
+
+  # Over a VPN
+  haloy server add my-server.tailnet.ts.net:8443 abc123token456
+  haloy server add http://10.0.0.1:9922 abc123token456
+
   # Force overwrite if exists
   haloy server add haloy.example.com abc123token456 --force
 `} lang="bash" />
@@ -429,7 +436,7 @@ Add a server to your local configuration.
 **Arguments:**
 
 <div class="list-unstyled">
-- `<server-domain>` - Server domain (e.g., `haloy.example.com`)
+- `<server-domain>` - Server domain or IP address with an optional port (e.g., `haloy.example.com`). HTTPS is the default. `http://` is only allowed for [private addresses](/docs/private-api-access)
 - `<token>` - API token from the server
 </div>
 

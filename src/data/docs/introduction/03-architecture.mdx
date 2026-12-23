@@ -58,7 +58,10 @@ See the [haloy CLI command reference](/docs/haloy) for available commands.
 
 **Data storage**: `/var/lib/haloy/`
 
-**API listener**: Loopback only. `haloy-proxy` terminates HTTPS and forwards API traffic (the API domain and localhost) to `haloyd`, so API access requires both services to be running.
+**API listener**: `127.0.0.1:9922`, plus an optional [private VPN address](/docs/private-api-access). There are two ways to reach it:
+
+- **Through `haloy-proxy`**: The proxy terminates HTTPS for the API domain, if one is configured, and forwards the traffic to `haloyd`. It also forwards `http://localhost` requests made on the server itself. Both services must be running.
+- **Over a VPN**: Tailscale and WireGuard connections go directly to `haloyd`, without `haloy-proxy`.
 
 See the [haloyd command reference](/docs/haloyd) for available commands.
 
@@ -420,7 +423,7 @@ Haloy achieves HA through:
 
 - API tokens generated during `haloyd init`
 - Tokens stored securely with restrictive permissions
-- HTTPS for all API communication (when domain configured)
+- HTTPS for API access through a public domain. [Private access](/docs/private-api-access) is encrypted by the VPN
 
 **Systemd Sandboxing**:
 
