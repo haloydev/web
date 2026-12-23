@@ -74,7 +74,10 @@ Do this in order so you don't lose access:
 <Code code={`
   haloyd config set api-domain ""
   systemctl restart haloyd
+  haloyd verify
 `} lang="bash" />
+
+The API stays available on the old domain until `haloyd` restarts. Check that **Proxy config** in the `haloyd verify` output says there is no public API domain.
 
 You can then delete the domain's DNS record and run `haloy server delete <old-domain>`.
 

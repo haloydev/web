@@ -68,6 +68,8 @@ When you run `haloy server add`, Haloy creates two files:
 `} lang="bash"
 />
 
+Haloy builds the variable name from the server address. If another server already uses that name, for example `my-app.example.com` and `my.app.example.com`, Haloy adds a short suffix. Run `haloy server list` to see the name for each server.
+
 ### Deployment Flow
 
 When you deploy, Haloy:
