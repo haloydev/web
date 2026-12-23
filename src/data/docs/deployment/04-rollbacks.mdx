@@ -136,7 +136,7 @@ Disables rollback capability entirely.
   haloy rollback-targets --config path/to/config.yaml
 
   # For specific deployment target
-  haloy rollback-targets --target production
+  haloy rollback-targets --targets production
 `} lang="bash" />
 
 ### Rollback to Previous Deployment
@@ -152,7 +152,7 @@ Disables rollback capability entirely.
   haloy rollback --config path/to/config.yaml 01k99q0xv74s3h8r0z8z44vf3y
 
   # Rollback specific target
-  haloy rollback --target production 01k99q0xv74s3h8r0z8z44vf3y
+  haloy rollback --targets production 01k99q0xv74s3h8r0z8z44vf3y
 `} lang="bash" />
 
 ## Complete Examples
@@ -263,13 +263,13 @@ Roll back specific deployment targets independently:
 
 <Code code={`
   # Rollback only production
-  haloy rollback-targets --target production
-  haloy rollback --target production dep_abc123
+  haloy rollback-targets --targets production
+  haloy rollback --targets production dep_abc123
 
   # Staging remains on latest version
   # Later, rollback staging if needed
-  haloy rollback-targets --target staging
-  haloy rollback --target staging dep_def456
+  haloy rollback-targets --targets staging
+  haloy rollback --targets staging dep_def456
 `} lang="bash" />
 
 ## Rollback Best Practices
@@ -318,21 +318,21 @@ Combine rollback capability with other safety measures:
 
 <Code code={`
   # 1. Deploy to staging
-  haloy deploy --target staging
+  haloy deploy --targets staging
 
   # 2. Test staging thoroughly
   curl https://staging.safe-app.com/health
 
   # Run integration tests, manual testing, etc.
   # 3. Deploy to production
-  haloy deploy --target production
+  haloy deploy --targets production
 
   # 4. Monitor production
-  haloy logs --target production
-  haloy status --target production
+  haloy logs --targets production
+  haloy status --targets production
 
   # 5. If issues arise, rollback immediately
-  haloy rollback --target production dep_previous
+  haloy rollback --targets production dep_previous
 `} lang="bash" />
 
 ## Troubleshooting

@@ -48,7 +48,7 @@ Deploy your application to multiple servers with a single configuration file. Pe
 <Code
   code={`
   # Deploy to production only
-  haloy deploy --target production
+  haloy deploy --targets production
   # Short form
   haloy deploy -t staging
 `}
@@ -302,17 +302,17 @@ All commands support target selection:
 
 <Code code={`
   # Check status of specific target
-  haloy status --target production
+  haloy status --targets production
   haloy status -t staging
 
   # View logs from specific target
-  haloy logs --target production
+  haloy logs --targets production
 
   # Stop specific target
-  haloy stop --target staging
+  haloy stop --targets staging
 
   # Rollback specific target
-  haloy rollback --target production <deployment-id>
+  haloy rollback --targets production <deployment-id>
 
   # Apply to all targets
   haloy status --all
@@ -380,8 +380,8 @@ Ensure the target name matches exactly:
 
 <Code
   code={`
-  haloy deploy --target production  # Correct
-  haloy deploy --target prod         # Wrong if target is named "production"
+  haloy deploy --targets production  # Correct
+  haloy deploy --targets prod         # Wrong if target is named "production"
 `}
   lang="bash"
 />

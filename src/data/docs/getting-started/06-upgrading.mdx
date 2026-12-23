@@ -141,12 +141,16 @@ Check the server versions from your local machine:
 
 <Code code="haloy server version" lang="bash" />
 
-Current servers report both components when the proxy is installed:
+The output shows the server version and whether the installed proxy is compatible with it:
 
 <Code code={`
-  haloyd version: v0.1.0-beta.66
-  haloy-proxy version: v0.1.0-beta.66
+  ● Haloy server version: v0.1.0-beta.78
+  ● haloy-proxy: compatible
 `} lang="text" />
+
+If the proxy is reported as incompatible, run the server upgrade script again. Add `--components` to see the build version of each component and the proxy generation and routing schema the server requires:
+
+<Code code="haloy server version --components" lang="bash" />
 
 On the server, you can also check each binary directly:
 

@@ -28,11 +28,11 @@ Deploy your application to configured servers.
   haloy deploy -c path/to/config.yaml
 
   # Deploy to specific target
-  haloy deploy --target production
+  haloy deploy --targets production
   haloy deploy -t staging
 
   # Deploy to multiple targets
-  haloy deploy --target staging,production
+  haloy deploy --targets staging,production
 
   # Deploy to all targets (skips protected targets)
   haloy deploy --all
@@ -49,11 +49,10 @@ Deploy your application to configured servers.
 
 <div class="list-unstyled">
 - `--config, -c <path>` - Path to config file or directory (default: current directory)
-- `--target, -t <name>` - Deploy to specific target(s) (comma-separated for multiple)
+- `--targets, -t <name>` - Deploy to specific target(s) (comma-separated for multiple)
 - `--all, -a` - Deploy to all targets (skips protected targets unless --include-protected is used)
 - `--include-protected` - Include protected targets when using --all
 - `--no-logs` - Skip deployment logs (faster)
-- `--server, -s <url>` - Override server URL from config
 </div>
 
 ### prune-images
@@ -104,7 +103,7 @@ Check the status of your deployed applications.
   haloy status --config path/to/config.yaml
 
   # Check specific target
-  haloy status --target production
+  haloy status --targets production
   haloy status -t staging
 
   # Check all targets
@@ -115,9 +114,8 @@ Check the status of your deployed applications.
 
 <div class="list-unstyled">
 - `--config, -c <path>` - Path to config file
-- `--target, -t <name>` - Status for specific target(s) (comma-separated for multiple)
+- `--targets, -t <name>` - Status for specific target(s) (comma-separated for multiple)
 - `--all, -a` - Status for all targets
-- `--server, -s <url>` - Override server URL
 </div>
 
 ### stop
@@ -132,7 +130,7 @@ Stop running application containers.
   haloy stop --config path/to/config.yaml
 
   # Stop specific target
-  haloy stop --target production
+  haloy stop --targets production
 
   # Stop all targets
   haloy stop --all
@@ -148,7 +146,7 @@ Stop running application containers.
 
 <div class="list-unstyled">
 - `--config, -c <path>` - Path to config file
-- `--target, -t <name>` - Stop specific target(s) (comma-separated for multiple)
+- `--targets, -t <name>` - Stop specific target(s) (comma-separated for multiple)
 - `--all, -a` - Stop all targets
 - `--remove-containers, -r` - Remove containers after stopping
 - `--remove-volumes` - Remove volumes after stopping (requires --remove-containers)
@@ -173,7 +171,7 @@ Stream application container logs (stdout/stderr) in real-time, similar to `dock
   haloy logs --container abc123
 
   # Multi-target: stream from prod target
-  haloy logs --target prod
+  haloy logs --targets prod
 
   # Print existing logs and exit without following
   haloy logs --no-follow
@@ -191,7 +189,7 @@ When `--all-containers` is used, each line is prefixed with `[<container-id>]`. 
 
 <div class="list-unstyled">
 - `--config, -c <path>` - Path to config file or directory (default: current directory)
-- `--target, -t <name>` - Stream logs for specific target(s) (comma-separated for multiple)
+- `--targets, -t <name>` - Stream logs for specific target(s) (comma-separated for multiple)
 - `--all, -a` - Stream logs for all targets
 - `--tail <n>` - Number of historical log lines to show (default: 100)
 - `--container <id>` - Stream logs from a specific container ID
@@ -217,13 +215,13 @@ Execute commands inside running application containers.
   haloy exec --container abc123 -- env
 
   # With target selection (for multi-target configs)
-  haloy exec --target prod -- ls -la
+  haloy exec --targets prod -- ls -la
 
   # Execute on all targets
   haloy exec --all -- cat /etc/hostname
 
   # Combine target and container flags
-  haloy exec --target prod --all-containers -- ps aux
+  haloy exec --targets prod --all-containers -- ps aux
 
   # Run a command with arguments
   haloy exec -- cat /app/config.json
@@ -241,7 +239,7 @@ The `--` separator is required to distinguish between flags and the command to e
 
 <div class="list-unstyled">
 - `--config, -c <path>` - Path to config file or directory (default: current directory)
-- `--target, -t <name>` - Execute on specific target(s) (comma-separated for multiple)
+- `--targets, -t <name>` - Execute on specific target(s) (comma-separated for multiple)
 - `--all, -a` - Execute on all targets
 - `--all-containers` - Execute on all containers (when app has multiple replicas)
 - `--container <id>` - Execute on a specific container by ID (supports short IDs)
@@ -300,6 +298,9 @@ Create a TCP tunnel to a running container, allowing local connections to be for
 
 - Requires exactly one target (use `--targets` flag for multi-target configs)
 - The target container must be running
+- `--remote-port` is rejected for containers using `network: "host"` unless the server allows it
+
+Tunnel limits and the host network setting are configured on the server. See the [`haloyd` configuration options](/docs/haloyd#configuration-options).
 
 ### targets
 
@@ -328,6 +329,55 @@ List deployment targets defined in the haloy configuration file. This command re
 
 **Output:** A table with columns NAME, SERVER, DOMAINS, REPLICAS, and PROTECTED. Targets are sorted alphabetically. Domains shows comma-separated canonical domain names, or "-" if none are configured. Replicas defaults to "1" when not explicitly set. Protected shows "yes" or "no".
 
+### validate-config
+
+Validate a haloy config file without deploying. The command checks every target, resolves secrets, and reads any `client_auth.ca_file` bundles, so it needs access to the same environment variables and secret providers as a deploy.
+
+<Code code={`
+  # Validate the config in the current directory
+  haloy validate-config
+
+  # Specify config file
+  haloy validate-config --config path/to/config.yaml
+
+  # Print the resolved config, including secrets in plain text
+  haloy validate-config --show-resolved-config
+`} lang="bash" />
+
+**Options:**
+
+<div class="list-unstyled">
+- `--config, -c <path>` - Path to config file or directory (default: current directory)
+- `--show-resolved-config` - Print the resolved configuration. Secrets are shown in plain text, so only use this in a secure environment
+</div>
+
+Exits with a non-zero status when validation fails, which makes it suitable as a CI step.
+
+### rollback-targets
+
+List the deployments you can roll back to, with their deployment ID, image reference, and date.
+
+<Code code={`
+  # List rollback targets
+  haloy rollback-targets
+
+  # Specify config file
+  haloy rollback-targets --config path/to/config.yaml
+
+  # List for a specific target
+  haloy rollback-targets --targets production
+`} lang="bash" />
+
+**Options:**
+
+<div class="list-unstyled">
+- `--config, -c <path>` - Path to config file or directory (default: current directory)
+- `--targets, -t <name>` - List rollback targets for specific target(s) (comma-separated for multiple)
+- `--all, -a` - List rollback targets for all targets
+</div>
+
+Pass a deployment ID from the output to [`haloy rollback`](#rollback).
+
 ### rollback
 
 Rollback to a specific deployment.
@@ -343,16 +393,16 @@ Rollback to a specific deployment.
   haloy rollback --config path/to/config.yaml <deployment-id>
 
   # Rollback specific target
-  haloy rollback --target production <deployment-id>
+  haloy rollback --targets production <deployment-id>
 `} lang="bash" />
 
 **Options:**
 
 <div class="list-unstyled">
 - `--config, -c <path>` - Path to config file
-- `--target, -t <name>` - Rollback specific target(s) (comma-separated for multiple)
+- `--targets, -t <name>` - Rollback specific target(s) (comma-separated for multiple)
 - `--all, -a` - Rollback all targets
-- `--server, -s <url>` - Override server URL
+- `--no-logs` - Skip deployment logs
 </div>
 
 **Arguments:**
@@ -524,24 +574,38 @@ Remove registry credentials from a Haloy server.
 
 ### server version
 
-Get the component versions from a Haloy server.
+Show the Haloy server version and whether the installed `haloy-proxy` is compatible with it.
 
 <Code code="haloy server version" lang="bash" />
 
-Current servers report both the control plane and proxy when `haloy-proxy` is installed:
+Example output:
 
 <Code code={`
-  haloyd version: v0.1.0-beta.66
-  haloy-proxy version: v0.1.0-beta.66
+  ● Haloy server version: v0.1.0-beta.78
+  ● haloy-proxy: compatible
 `} lang="text" />
 
-**Flags:**
+Add `--components` to include build versions and the proxy generation and routing schema that `haloyd` requires:
+
+<Code code="haloy server version --components" lang="bash" />
+
+<Code code={`
+  ● Haloy server version: v0.1.0-beta.78
+  ● haloy-proxy: compatible
+  ● haloyd build version: v0.1.0-beta.78
+  ● haloy-proxy build version: v0.1.0-beta.78
+  ● haloy-proxy generation: 5 (required: 5)
+  ● haloy-proxy schema: 2 (required: 2)
+`} lang="text" />
+
+**Options:**
 
 <div class="list-unstyled">
 - `--server, -s` - Server URL (overrides config file)
 - `--config, -c` - Path to config file or directory
-- `--target, -t <name>` - Apply to specific target(s) (comma-separated for multiple)
+- `--targets, -t <name>` - Apply to specific target(s) (comma-separated for multiple)
 - `--all, -a` - Get version for all targets
+- `--components` - Show component build versions and proxy compatibility details
 </div>
 
 ### server logs
@@ -559,7 +623,7 @@ Stream platform-level operational logs from the `haloyd` server daemon in real-t
   haloy server logs --access-logs
 
   # Show logs for specific target
-  haloy server logs --target production
+  haloy server logs --targets production
 
   # Show all target logs
   haloy server logs --all
@@ -570,7 +634,7 @@ Stream platform-level operational logs from the `haloyd` server daemon in real-t
 <div class="list-unstyled">
 - `--config, -c <path>` - Path to config file or directory (default: current directory)
 - `--server, -s <url>` - Haloy server URL (direct connection without config)
-- `--target, -t <name>` - Show logs for specific target(s) (comma-separated for multiple)
+- `--targets, -t <name>` - Show logs for specific target(s) (comma-separated for multiple)
 - `--all, -a` - Show all target logs
 - `--access-logs` - Include proxy HTTP access logs in output
 </div>
@@ -581,7 +645,13 @@ Display the CLI version.
 
 <Code code="haloy version" lang="bash" />
 
-Outputs only the CLI version number in plaintext (e.g., `0.1.0`).
+Outputs only the CLI version number in plaintext (e.g., `v0.1.0-beta.78`).
+
+**Options:**
+
+<div class="list-unstyled">
+- `--check` - Check whether a newer version is available
+</div>
 
 ### completion
 
@@ -610,8 +680,8 @@ These flags are available across multiple commands:
 | Flag              | Short | Description                         |
 | ----------------- | ----- | ----------------------------------- |
 | `--config <path>` | `-c`  | Path to config file or directory    |
-| `--server <url>`  | `-s`  | Haloy server URL (overrides config) |
-| `--target <name>` | `-t`  | Apply to specific targets. Use comma-separated values for multiple targets (e.g., `staging,production`)          |
+| `--server <url>`  | `-s`  | Haloy server URL (overrides config). Only available on `stop` and the `server version`, `server logs`, and `server registry` commands |
+| `--targets <name>` | `-t`  | Apply to specific targets. Use comma-separated values for multiple targets (e.g., `staging,production`)          |
 | `--all`           | `-a`  | Apply to all targets                |
 
 ## Configuration File Discovery
@@ -631,14 +701,14 @@ You can also specify a directory:
 
 ## Target Selection
 
-The `--target` flag controls which target(s) your command applies to:
+The `--targets` flag controls which target(s) your command applies to:
 
 <Code code={`
   # Single target
-  haloy deploy --target production
+  haloy deploy --targets production
 
   # Multiple targets (comma-separated, no spaces)
-  haloy deploy --target staging,production
+  haloy deploy --targets staging,production
 
   # All targets
   haloy deploy --all
@@ -646,9 +716,9 @@ The `--target` flag controls which target(s) your command applies to:
 
 **Important notes:**
 - When using multiple targets, separate them with commas **without spaces**
-- If your config defines targets, you must use either `--target` or `--all`
+- If your config defines targets, you must use either `--targets` or `--all`
 - Use `--all` or `-a` to target all configured environments at once
-- Multiple targets are applied sequentially in the order specified
+- `haloy deploy` handles targets on the same server one at a time, and targets on different servers in parallel
 
 ## Examples
 
@@ -659,20 +729,20 @@ The `--target` flag controls which target(s) your command applies to:
   haloy validate-config
 
   # 2. Deploy to staging first
-  haloy deploy --target staging
+  haloy deploy --targets staging
 
   # 3. Check staging status
-  haloy status --target staging
+  haloy status --targets staging
 
   # 4. View staging logs
-  haloy logs --target staging
+  haloy logs --targets staging
 
   # 5. If good, deploy to production
-  haloy deploy --target production
+  haloy deploy --targets production
 
   # 6. Monitor production
-  haloy status --target production
-  haloy logs --target production
+  haloy status --targets production
+  haloy logs --targets production
 `} lang="bash" />
 
 ### Multi-Server Setup
@@ -690,7 +760,7 @@ The `--target` flag controls which target(s) your command applies to:
   haloy server list
 
   # Deploy to specific environments
-  haloy deploy --target staging,production
+  haloy deploy --targets staging,production
 
   # Deploy to all environments
   haloy deploy --all
@@ -712,7 +782,7 @@ Use in scripts:
 
 <Code code={`
   #!/bin/bash
-  if haloy deploy --target production; then
+  if haloy deploy --targets production; then
     echo "Deployment successful"
     # Send success notification
   else

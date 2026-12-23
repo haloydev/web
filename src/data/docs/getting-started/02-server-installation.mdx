@@ -356,7 +356,8 @@ rc-service haloy-proxy status
 The haloyd configuration file is located at `/etc/haloy/haloyd.yaml`:
 
 <Code lang="yaml" code={`
-  api_domain: haloy.yourserver.com
+  api:
+    domain: haloy.yourserver.com
   health_monitor:
     enabled: true
     interval: "15s"

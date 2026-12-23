@@ -283,10 +283,12 @@ Haloy creates and uses Docker networks:
 
 Application Containers:
 
-- No direct port exposure
-- Internal network only
-- haloy-proxy routes traffic
+- Internal network only by default
+- haloy-proxy routes HTTP/HTTPS traffic
+- Host ports are published only when a target sets ports
   `} lang="text" />
+
+Raw TCP/UDP traffic to [published ports](/docs/ports) goes directly to the container and bypasses `haloy-proxy`.
 
 ## Data Storage
 
@@ -431,8 +433,9 @@ Haloy achieves HA through:
 **Container Isolation**:
 
 - Docker network isolation
-- No direct container exposure to internet
-- All traffic through `haloy-proxy`
+- Containers are not exposed to the internet by default
+- HTTP/HTTPS traffic goes through `haloy-proxy`
+- [Published ports](/docs/ports) bypass `haloy-proxy` and host firewalls such as `ufw`. Bind them to `127.0.0.1` to keep them private to the server
 
 **SSL/TLS**:
 

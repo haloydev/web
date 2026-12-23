@@ -211,6 +211,24 @@ You can reference multiple variables in a single value, and reference variables 
 
 Use `haloy validate-config --show-resolved-config` to verify interpolated values resolve correctly.
 
+## Built-in Variables
+
+Haloy sets this variable in every application container:
+
+| Variable | Description |
+| --- | --- |
+| `HALOY_REPLICA_ID` | Replica number within the deployment, starting at `1`. Always `1` for single-replica targets. |
+
+Use it when only one replica should do something, such as running scheduled jobs:
+
+<Code code={`
+  if [ "$HALOY_REPLICA_ID" = "1" ]; then
+    ./start-scheduler
+  fi
+`} lang="bash" />
+
+During a rolling deployment, the old and new containers can briefly run with the same replica ID, so don't rely on it as a lock.
+
 ## Build Arguments from Environment Variables
 When building Docker images locally, you often need the same variable both as a runtime environment variable and as a build argument. Instead of duplicating the definition, use the `build_arg` option:
 

@@ -54,7 +54,10 @@ Initialize haloyd configuration and directories. Run this during first-time setu
 - `--api-domain <domain>` - Domain for Haloy API with TLS
 - `--data-dir <path>` - Custom data directory (default: `/var/lib/haloy`)
 - `--config-dir <path>` - Custom config directory (default: `/etc/haloy`)
+- `--override` - Delete and recreate the config and data directories if they already exist
 </div>
+
+**Warning:** `--override` permanently removes everything in both directories, including the API token, certificates, stored registry credentials, and deployment history.
 
 **What init creates:**
 
@@ -74,23 +77,35 @@ Get or set configuration values.
   haloyd config get api-domain
   haloyd config get api-token
 
+  # Print only the value, for use in scripts
+  haloyd config get api-token --raw
+
   # Set a configuration value
   haloyd config set api-domain haloy.newdomain.com
+
+  # Replace the API token
+  haloyd config generate-token
 `} lang="bash" />
 
 **Subcommands:**
 
 <div class="list-unstyled">
-- `get <key>` - Get a configuration value
+- `get <key>` - Get a configuration value. Add `--raw` to print only the value
 - `set <key> <value>` - Set a configuration value
+- `generate-token` - Generate a new API token and replace the existing one
+- `reload-certs` - Print the command for restarting `haloyd`, which is how manually added certificates are loaded
 </div>
 
 **Available keys:**
 
 <div class="list-unstyled">
-- `api-domain` - The domain for the Haloy API
-- `api-token` - The API authentication token
+- `api-domain` - The domain for the Haloy API (`get` and `set`)
+- `api-token` - The API authentication token (`get` only, use `generate-token` to replace it)
 </div>
+
+Restart `haloyd` after `set` or `generate-token` for the change to take effect. A new token invalidates the old one, so update every client that uses it:
+
+<Code code="haloy server add haloy.example.com <new-token> --force" lang="bash" />
 
 ### verify
 
@@ -126,7 +141,13 @@ Display the haloyd version.
 
 <Code code="haloyd version" lang="bash" />
 
-Outputs only the version number in plaintext (e.g., `1.0.0`).
+Outputs only the version number in plaintext (e.g., `v0.1.0-beta.78`).
+
+**Options:**
+
+<div class="list-unstyled">
+- `--json` - Print the version as JSON, together with the proxy generation and routing schema this `haloyd` requires
+</div>
 
 To check both server components from your local machine, use [`haloy server version`](/docs/haloy#server-version).
 
@@ -135,7 +156,8 @@ To check both server components from your local machine, use [`haloy server vers
 The haloyd configuration file is located at `/etc/haloy/haloyd.yaml`:
 
 <Code code={`
-  api_domain: haloy.example.com
+  api:
+    domain: haloy.example.com
   health_monitor:
     enabled: true
     interval: "15s"
@@ -148,12 +170,17 @@ The haloyd configuration file is located at `/etc/haloy/haloyd.yaml`:
 
 | Option | Description | Default |
 |--------|-------------|---------|
-| `api_domain` | Domain for the haloyd API | (none) |
+| `api.domain` | Domain for the haloyd API | (none) |
+| `api.max_tunnels` | Maximum number of open [`haloy tunnel`](/docs/haloy#tunnel) connections on the server | `256` |
+| `api.max_tunnels_per_client` | Maximum number of open tunnel connections per client. Cannot exceed `api.max_tunnels` when both are set | `64` |
+| `api.allow_host_network_port_override` | Allow `haloy tunnel --remote-port` for containers using `network: "host"`. When enabled, API clients can use such a container to reach any TCP port listening on the server's loopback interface | `false` |
 | `health_monitor.enabled` | Enable background health monitoring | `true` |
 | `health_monitor.interval` | Time between health checks | `15s` |
 | `health_monitor.fall` | Failures before marking unhealthy | `3` |
 | `health_monitor.rise` | Successes before marking healthy | `2` |
 | `health_monitor.timeout` | Timeout for each health check | `5s` |
+
+Restart `haloyd` after changing the file.
 
 ## Service Management
 
