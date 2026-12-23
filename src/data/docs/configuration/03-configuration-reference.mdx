@@ -136,7 +136,7 @@ Each entry in `domains` configures one application hostname. A target that sets 
 | `client_auth.ca_pem` | `clientAuth.caPem` | string | Inline PEM bundle of trusted CA certificates. |
 | `trusted_proxy` | `trustedProxy` | string | Optional. The only supported value is `cloudflare`. Requires `client_auth` and enables [Cloudflare visitor IP restoration](/docs/cloudflare). |
 
-Omit `client_auth` and `trusted_proxy` to keep the existing HTTPS and forwarding behavior. To require client certificates without trusting a proxy header, use `client_auth` alone. Set exactly one of `ca_file` and `ca_pem`.
+New hostnames use ordinary HTTPS when you omit `client_auth` and `trusted_proxy`. For a previously protected name, [explicitly authorize public access](/docs/domain-configuration#making-a-protected-hostname-public) on the deploy or rollback command. The authorization is never saved in your configuration file. To require client certificates without trusting a proxy header, use `client_auth` alone. Set exactly one of `ca_file` and `ca_pem`.
 
 <Code lang="yaml" code={`
   domains:

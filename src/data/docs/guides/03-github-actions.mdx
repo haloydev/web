@@ -171,6 +171,8 @@ To require approval, configure a [deployment protection rule](https://docs.githu
 
 The action downloads the Haloy CLI for the runner's platform, sets `HALOY_API_TOKEN`, and runs `haloy deploy --no-logs` with any flags you specify. The Docker image is built on the GitHub Actions runner and uploaded to your server via the Haloy API, the same way `haloy deploy` works from your local machine.
 
+Update the CLI on both hosted and self-hosted runners when [upgrading Haloy](/docs/upgrading). With `--no-logs`, the step waits for the deployment result and fails if Haloy cannot confirm success. Keep one-time approvals to make hostnames public out of routine workflows.
+
 ## Security
 
 Your API token is stored as a GitHub Actions secret and never exposed in logs. It authenticates using the same bearer token mechanism as the CLI, so no additional server-side configuration is needed.

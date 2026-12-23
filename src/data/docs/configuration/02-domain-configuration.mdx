@@ -42,6 +42,20 @@ To restrict an HTTPS domain to clients with a valid certificate, point [`client_
 
 Check every route to a protected application. A second, public domain on the same target still lets visitors reach the same backend. The application policy does not change the Haloy API hostname, internal health checks, HTTP redirects or HTTP-01 certificate challenges.
 
+### Making a protected hostname public
+
+Haloy remembers each protected hostname independently of image history. A failed health check, a stopped or removed container, a daemon restart, or removing a name from your config does not make that name public. A conflicting route stays unavailable until you resolve the conflict.
+
+To serve a previously protected name without a client certificate, remove `client_auth` and `trusted_proxy` from the domain entry. Keep the hostnames you want to serve in `domains`. On this deployment, authorize each affected name, including aliases.
+
+<Code lang="bash" code={`
+  haloy deploy --allow-public-host app.example.com --allow-public-host www.example.com
+`} />
+
+Use the exact hostname. Wildcards and unrelated names are rejected. If multiple targets use the same public hostname, select one with `--targets`. Omit the flags on later deployments. Rotating a CA while keeping mTLS enabled requires no flag.
+
+If the proxy cannot confirm the change, check the live route and the daemon logs before retrying. A connection failure can leave the previous policy active while Haloy retries the update. After a daemon restart, repeat any unconfirmed authorization on a new deployment if the hostname is still protected.
+
 ## Aliases
 
 Use `aliases` when additional hostnames should redirect to the canonical domain:

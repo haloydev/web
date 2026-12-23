@@ -276,7 +276,7 @@ Monitor your deployment:
   # Deploy with logs
   haloy deploy
 
-  # Deploy without logs (faster)
+  # Wait for the same result without displaying deployment logs
   haloy deploy --no-logs
 
   # Check status after deployment
@@ -286,7 +286,15 @@ Monitor your deployment:
   haloy logs
 `} lang="bash" />
 
+For targets with domains, Haloy checks that the proxy acknowledged the routing snapshot and has a healthy backend for the deployment. A protected hostname or alias conflict fails the deployment even if the container is healthy. The CLI runs `post_deploy` only after that target succeeds and `global_post_deploy` only after all selected targets succeed.
+
 ## Troubleshooting
+
+### Proxy confirmation failed
+
+Run `haloy server version --components` and check `haloyd verify` on the server. Check the daemon logs for conflicting hostnames, including aliases and the API domain. Resolve conflicts in the affected app configurations. If the proxy was unreachable, it may still be serving the previous routes or may apply a pending update when it reconnects.
+
+The CLI waits up to 20 minutes for a result. If the stream disconnects or times out, check the live route and `haloy status` before retrying. The server can continue working after the CLI exits.
 
 ### Rolling Deployment Stuck
 
