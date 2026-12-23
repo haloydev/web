@@ -9,7 +9,7 @@ import Code from '@/components/code.astro';
 
 Roll back to previous deployments when issues arise. Haloy supports different rollback strategies based on your needs.
 
-**Check domain security before rolling back.** A rollback can restore an old CA or change which proxies you trust. For `client_auth.ca_file`, Haloy restores the public CA bundle saved at deployment time, even if the local file has changed or been removed. If the earlier deployment lacks your current [mutual TLS or Cloudflare settings](/docs/cloudflare), redeploy the known-good image with the current domain policy instead.
+**Check domain security before rolling back.** A rollback can restore an old CA or change which proxies you trust. For `client_auth.ca_file`, Haloy restores the public CA bundle saved at deployment time, even if the local file has changed or been removed. `haloy rollback` warns when this would stop trusting a CA that the latest deployment trusts, or trust one that it does not. The rollback still continues, so if you have rotated the CA since the earlier deployment, clients with new certificates can lose access. If the earlier deployment lacks your current [mutual TLS or Cloudflare settings](/docs/cloudflare), redeploy the known-good image with the current domain policy instead.
 
 Haloy rejects a rollback that would make a protected hostname public unless you authorize each affected name. For example, if the saved configuration serves both the canonical name and its alias without mTLS, and you intend to restore public access, run the following command.
 

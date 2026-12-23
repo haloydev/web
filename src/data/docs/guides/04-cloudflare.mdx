@@ -84,6 +84,11 @@ The first request goes through Cloudflare and must work. The second goes directl
 
 ## Renewal and recovery
 
-Monitor client and CA expiry separately from Haloy's server certificates. Renew the client certificate in Cloudflare before it expires. To rotate the CA, put both public CA certificates in the PEM file and redeploy. Switch Cloudflare to the new client certificate, verify every hostname, then remove the old CA from the file and redeploy.
+Haloy renews its own server certificates, but you renew the client certificate and the CA. If either expires, Cloudflare can no longer connect to your app.
+
+- **CA certificate:** `haloy status` shows the expiry date of each trusted CA. `haloy status`, `haloy validate-config`, `haloy deploy` and `haloy rollback` warn when a CA has expired or expires within 30 days. The warnings appear only when you run a command and never block it, so set a reminder too.
+- **Client certificate:** Haloy does not check its expiry date in advance. Monitor it yourself and renew it in Cloudflare before it expires.
+
+To rotate the CA, put both public CA certificates in the PEM file and redeploy. Switch Cloudflare to the new client certificate, verify every hostname, then remove the old CA from the file and redeploy.
 
 If verification fails, keep traffic on a verified deployment while you check AOP associations, certificate chains, [proxy updates](/docs/upgrading#upgrading-haloy-proxy) and header rules. Switching to DNS-only breaks access. A deploy or [rollback](/docs/rollbacks) that makes a protected hostname public requires [explicit authorization](/docs/domain-configuration#making-a-protected-hostname-public). Keep mTLS enabled while troubleshooting. Removing `trusted_proxy` alone disables the Cloudflare source and visitor IP checks while retaining client certificate verification.
